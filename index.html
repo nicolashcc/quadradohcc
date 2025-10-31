@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manipulação do Quadrado Interativo com Login</title>
+    <!-- Carrega o Tailwind CSS e a biblioteca de ícones Lucide -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Configuração do Tailwind para usar uma fonte mais agradável
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Configuração de Fonte (Inter é a fonte padrão do Tailwind, mas garantindo) */
+        :root {
+            --cor-inicial: #60a5fa; /* blue-400 */
+            --borda-raio-inicial: 8px; /* rounded-lg */
+            --escala-atual: 1;
+            --rotacao-atual: 0;
+            --cor-atual: var(--cor-inicial);
+        }
+
+        /* Estilos base para o quadrado (uso de variáveis CSS para manipulação) */
+        #quadrado {
+            width: 300px;
+            height: 300px;
+            background-color: var(--cor-atual);
+            border: 4px solid #1f2937; /* Gray-800 */
+            border-radius: var(--borda-raio-inicial);
+            transition: all 0.4s ease-in-out; /* Transições suaves para todas as propriedades */
+            cursor: pointer;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            /* Aplica as variáveis CSS de transformação */
+            transform: scale(var(--escala-atual)) rotate(var(--rotacao-atual)deg);
+        }
+
+        /* Responsividade para telas menores */
+        @media (max-width: 640px) {
+            #quadrado {
+                width: 200px;
+                height: 200px;
+            }
+        }
+
+        /* Estilo do modal de login */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            max-width: 400px;
+            width: 90%;
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+        }
+        
+        /* Estilização para o input type="color" para ficar elegante */
+        #color-input::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        #color-input::-webkit-color-swatch {
+            border: none;
+            border-radius: 6px;
+        }
+        /* Estilo para a mensagem de estado salvo dentro do modal customizado */
+        .state-message strong {
+            font-weight: 700;
+            color: #1e40af; /* blue-800 */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen p-4 font-sans">
+
+    <!-- BOTÃO DE LOGIN/STATUS -->
+    <div class="fixed top-4 right-4 z-50">
+        <button id="auth-button" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-full shadow-lg transition duration-150 ease-in-out flex items-center">
+            <svg id="auth-icon" class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3v-1a3 3 0 013-3h7z"></path></svg>
+            <span id="auth-text">Entrar / Cadastrar</span>
+        </button>
+        <p id="user-display" class="text-sm text-gray-600 mt-2 hidden">Usuário: <span id="user-id-span" class="font-mono text-xs"></span></p>
+    </div>
+
+    <h1 class="text-3xl font-bold text-gray-800 mb-8 text-center">Controle o Quadrado</h1>
+
+    <!-- O Quadrado -->
+    <div id="quadrado" class="mb-12 flex items-center justify-center text-white text-xl font-medium">
+        QUADRADO
+    </div>
+
+    <!-- Botões de Controle -->
+    <div id="controles" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-xl w-full">
+
+        <!-- Color Picker (Input de Cor) -->
+        <div class="col-span-2 sm:col-span-4 flex flex-col sm:flex-row items-center gap-3">
+            <label for="color-input" class="text-gray-700 font-semibold w-full sm:w-auto">Escolha a Cor (Picker):</label>
+            <input type="color" id="color-input" value="#60a5fa" class="h-10 w-24 p-1 border border-gray-300 rounded-lg shadow-sm cursor-pointer">
+        </div>
+
+        <button data-function="mudarForma" class="bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">Mudar forma</button>
+        <button data-function="diminuir" class="bg-orange-500 hover:bg-orange-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">Diminuir</button>
+        <button data-function="aumentar" class="bg-green-500 hover:bg-green-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">Aumentar</button>
+        <button data-function="fazerSurpresa" class="bg-yellow-500 hover:bg-yellow-600 text-gray-800 font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">Surpresa!</button>
+
+        <!-- Controles de Rotação -->
+        <button data-function="girarDireita" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out flex items-center justify-center">
+            Girar 45°
+            <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m3.987 5.82a4 4 0 11-4.228 4.228m0 0H2m4.228-4.228L9 10m0 0l-4.228-4.228M15 14l4.228 4.228m-4.228-4.228H22m-4.228 4.228l-4.228 4.228"></path></svg>
+        </button>
+        <button data-function="girarEsquerda" class="bg-pink-500 hover:bg-pink-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out flex items-center justify-center">
+            Girar -45°
+            <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m3.987 5.82a4 4 0 11-4.228 4.228m0 0H2m4.228-4.228L9 10m0 0l-4.228-4.228M15 14l4.228 4.228m-4.228-4.228H22m-4.228 4.228l-4.228 4.228"></path></svg>
+        </button>
+
+        <!-- NOVO: Ver Estado Salvo e Resetar -->
+        <button data-function="mostrarEstadoSalvo" class="col-span-2 bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-150 ease-in-out mt-4">Ver Estado Salvo</button>
+        <button data-function="voltar" class="col-span-2 bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg shadow-lg transition duration-150 ease-in-out mt-4">Resetar para Inicial</button>
+    </div>
+
+    <!-- Modal de Login -->
+    <div id="login-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center" id="modal-title">Entrar ou Cadastrar</h2>
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="login-name" class="block text-sm font-medium text-gray-700">Nome Completo</label>
+                    <input type="text" id="login-name" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="login-email" class="block text-sm font-medium text-gray-700">Email</label>
+                    <input type="email" id="login-email" required class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="login-password" class="block text-sm font-medium text-gray-700">Senha</label>
+                    <input type="password" id="login-password" required minlength="6" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div id="login-error-message" class="text-red-500 text-sm hidden"></div>
+                <div class="flex justify-between items-center">
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out w-full">Entrar / Cadastrar</button>
+                </div>
+                <button type="button" id="close-modal" class="mt-4 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg shadow-sm transition duration-150 ease-in-out w-full">Cancelar</button>
+            </form>
+        </div>
+    </div>
+
+
+    <script type="module">
+        // Importações do Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Variáveis globais do Firebase (fornecidas pelo ambiente)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- Inicialização do Firebase ---
+        let app, db, auth;
+        let userId = null;
+        let isAuthReady = false;
+
+        if (Object.keys(firebaseConfig).length > 0) {
+            setLogLevel('Debug'); // Habilita logs de debug para o Firestore
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Listener de autenticação
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    document.getElementById('user-id-span').textContent = userId.substring(0, 8) + '...'; // Encurta para não poluir
+                    document.getElementById('user-display').classList.remove('hidden');
+                    document.getElementById('auth-text').textContent = "Sair";
+                    document.getElementById('auth-icon').innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3v-1a3 3 0 013-3h7"></path>';
+                    
+                    // Tenta carregar dados do usuário e o estado do quadrado
+                    await loadUserProfile(userId);
+                    await loadSquareState(userId); // Carrega o estado salvo do quadrado
+                } else {
+                    // Usuário deslogado ou anônimo
+                    userId = null;
+                    document.getElementById('user-display').classList.add('hidden');
+                    document.getElementById('auth-text').textContent = "Entrar / Cadastrar";
+                    document.getElementById('auth-icon').innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3v-1a3 3 0 013-3h7z"></path>';
+                    voltar(false); // Reseta o quadrado para o estado inicial se deslogar
+                }
+                isAuthReady = true;
+            });
+
+            // Autenticação inicial
+            if (initialAuthToken) {
+                signInWithCustomToken(auth, initialAuthToken).catch(error => {
+                    console.error("Erro ao autenticar com token customizado:", error);
+                    signInAnonymously(auth); // Falha, tenta anônimo
+                });
+            } else {
+                signInAnonymously(auth);
+            }
+        } else {
+            console.warn("Configuração do Firebase não encontrada. O sistema de login não estará ativo.");
+            isAuthReady = true;
+        }
+
+        // --- Funções do Sistema de Login e Persistência (Firestore) ---
+
+        /** Salva o perfil (nome/email) do usuário no Firestore. */
+        async function saveUserProfile(uid, profile) {
+            if (!db || !uid) return;
+            const userDocRef = doc(db, `artifacts/${appId}/users/${uid}/profile`, 'user_data');
+            try {
+                // Apenas salva dados públicos/não sensíveis como nome e email
+                const dataToSave = {
+                    name: profile.name,
+                    email: profile.email,
+                    registeredAt: new Date().toISOString()
+                };
+                await setDoc(userDocRef, dataToSave, { merge: true });
+                console.log("Perfil do usuário salvo com sucesso!");
+                alertCustom("Cadastro Salvo", `Bem-vindo(a), ${profile.name}! Seus dados foram salvos.`);
+            } catch (e) {
+                console.error("Erro ao salvar perfil do usuário:", e);
+                alertCustom("Erro de Conexão", "Não foi possível salvar seu perfil.");
+            }
+        }
+
+        /** Carrega o perfil do usuário e atualiza a interface. */
+        async function loadUserProfile(uid) {
+            if (!db || !uid) return;
+            const userDocRef = doc(db, `artifacts/${appId}/users/${uid}/profile`, 'user_data');
+            try {
+                const docSnap = await getDoc(userDocRef);
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    document.getElementById('user-display').textContent = `Usuário: ${data.name || data.email} (ID: ${uid.substring(0, 8)}...)`;
+                    console.log("Perfil carregado:", data);
+                }
+            } catch (e) {
+                console.error("Erro ao carregar perfil do usuário:", e);
+            }
+        }
+
+        /** Salva o estado atual do quadrado no Firestore. */
+        async function saveSquareState() {
+            // Não salva se não estiver autenticado ou se for apenas anônimo
+            if (!db || !userId || !isAuthReady || auth.currentUser.isAnonymous) return;
+            
+            const currentState = {
+                cor: root.style.getPropertyValue('--cor-atual').trim(),
+                borderRadius: root.style.getPropertyValue('--borda-raio-inicial').trim(),
+                escala: parseFloat(root.style.getPropertyValue('--escala-atual')),
+                rotacao: parseFloat(root.style.getPropertyValue('--rotacao-atual'))
+            };
+
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/square_data`, 'state');
+            try {
+                await setDoc(docRef, currentState, { merge: true });
+                console.log("Estado do quadrado salvo com sucesso!");
+            } catch (e) {
+                console.error("Erro ao salvar estado do quadrado:", e);
+            }
+        }
+
+        /** Carrega o estado do quadrado do Firestore e aplica. */
+        async function loadSquareState(uid) {
+            if (!db || !uid) return;
+            const docRef = doc(db, `artifacts/${appId}/users/${uid}/square_data`, 'state');
+            try {
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    const state = docSnap.data();
+                    console.log("Estado do quadrado carregado:", state);
+
+                    // Aplica o estado carregado ou volta para o inicial
+                    root.style.setProperty('--cor-atual', state.cor || estadoInicial.cor);
+                    root.style.setProperty('--borda-raio-inicial', state.borderRadius || estadoInicial.borderRadius);
+                    root.style.setProperty('--escala-atual', state.escala || estadoInicial.escala);
+                    root.style.setProperty('--rotacao-atual', state.rotacao || estadoInicial.rotacao);
+                    
+                    // Atualiza a visualização e o color picker
+                    atualizarTransformacao();
+                    document.getElementById('color-input').value = state.cor || estadoInicial.cor;
+
+                } else {
+                    console.log("Nenhum estado salvo encontrado. Usando estado inicial.");
+                }
+            } catch (e) {
+                console.error("Erro ao carregar estado do quadrado:", e);
+            }
+        }
+
+        // Função auxiliar para chamar saveSquareState após cada manipulação
+        function saveCurrentState() {
+            if (isAuthReady) {
+                saveSquareState();
+            }
+        }
+
+        // Função de Login/Cadastro
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const name = document.getElementById('login-name').value.trim();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errorMessageElement = document.getElementById('login-error-message');
+
+            if (!name || !email || password.length < 6) {
+                errorMessageElement.textContent = "Preencha todos os campos corretamente (a senha precisa de no mínimo 6 caracteres).";
+                errorMessageElement.classList.remove('hidden');
+                return;
+            }
+
+            // Simulação de login/cadastro: Apenas salva o perfil no Firestore
+            if (userId) {
+                const profile = { name, email, password };
+                await saveUserProfile(userId, profile);
+                document.getElementById('login-modal').classList.add('hidden');
+                errorMessageElement.classList.add('hidden');
+            } else {
+                errorMessageElement.textContent = "Erro: Usuário não autenticado no Firebase. Tente recarregar a página.";
+                errorMessageElement.classList.remove('hidden');
+            }
+        });
+
+        // Eventos do Modal
+        document.getElementById('auth-button').addEventListener('click', () => {
+            if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
+                // Se estiver logado (não anônimo), desloga
+                signOut(auth).then(() => {
+                    alertCustom("Sessão Encerrada", "Você saiu da sua conta.");
+                }).catch(error => {
+                    console.error("Erro ao sair:", error);
+                });
+            } else {
+                // Se for anônimo ou deslogado, abre o modal
+                document.getElementById('login-modal').classList.remove('hidden');
+            }
+        });
+        document.getElementById('close-modal').addEventListener('click', () => {
+            document.getElementById('login-modal').classList.add('hidden');
+        });
+
+
+        // --- Funções Auxiliares ---
+
+        /** Função de alerta customizada (substitui o alert() padrão) */
+        function alertCustom(title, message) {
+            const existingModal = document.getElementById('custom-alert-modal');
+            if (existingModal) existingModal.remove();
+
+            const modalHtml = `
+                <div id="custom-alert-modal" class="modal-overlay">
+                    <div class="modal-content text-center">
+                        <h3 class="text-xl font-bold mb-4">${title}</h3>
+                        <p class="text-gray-700 mb-6 state-message">${message}</p>
+                        <button onclick="document.getElementById('custom-alert-modal').remove()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-lg shadow-md transition duration-150 ease-in-out">OK</button>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+        }
+        window.alertCustom = alertCustom; // Torna acessível no escopo global para o onclick
+
+
+        // --- Funções de Manipulação do Quadrado ---
+
+        const estadoInicial = {
+            cor: '#60a5fa', // blue-400
+            borderRadius: '8px',
+            escala: 1,
+            rotacao: 0
+        };
+
+        const quadrado = document.getElementById('quadrado');
+        const root = document.documentElement;
+
+        // Função para aplicar a cor do color picker
+        function aplicarCor(event) {
+            const corSelecionada = event.target.value;
+            root.style.setProperty('--cor-atual', corSelecionada);
+            saveCurrentState(); // Salva o novo estado
+        }
+
+        function mudarForma() {
+            const raioAtual = root.style.getPropertyValue('--borda-raio-inicial').trim();
+            const novoRaio = raioAtual === '50%' ? estadoInicial.borderRadius : '50%';
+            root.style.setProperty('--borda-raio-inicial', novoRaio);
+            saveCurrentState(); // Salva o novo estado
+        }
+
+        function atualizarTransformacao() {
+            const escala = parseFloat(root.style.getPropertyValue('--escala-atual')) || estadoInicial.escala;
+            const rotacao = parseFloat(root.style.getPropertyValue('--rotacao-atual')) || estadoInicial.rotacao;
+            // A rotação é aplicada no CSS, então só precisamos atualizar a variável CSS
+            quadrado.style.transform = `scale(${escala}) rotate(${rotacao}deg)`;
+        }
+
+        function diminuir() {
+            let escala = parseFloat(root.style.getPropertyValue('--escala-atual')) || estadoInicial.escala;
+            escala = Math.max(0.5, escala - 0.1);
+            root.style.setProperty('--escala-atual', escala);
+            atualizarTransformacao();
+            saveCurrentState(); // Salva o novo estado
+        }
+
+        function aumentar() {
+            let escala = parseFloat(root.style.getPropertyValue('--escala-atual')) || estadoInicial.escala;
+            escala = Math.min(2.0, escala + 0.1);
+            root.style.setProperty('--escala-atual', escala);
+            atualizarTransformacao();
+            saveCurrentState(); // Salva o novo estado
+        }
+
+        function girarDireita() {
+            let rotacao = parseFloat(root.style.getPropertyValue('--rotacao-atual')) || estadoInicial.rotacao;
+            rotacao = rotacao + 45;
+            root.style.setProperty('--rotacao-atual', rotacao);
+            atualizarTransformacao();
+            saveCurrentState(); // Salva o novo estado
+        }
+
+        function girarEsquerda() {
+            let rotacao = parseFloat(root.style.getPropertyValue('--rotacao-atual')) || estadoInicial.rotacao;
+            rotacao = rotacao - 45;
+            root.style.setProperty('--rotacao-atual', rotacao);
+            atualizarTransformacao();
+            saveCurrentState(); // Salva o novo estado
+        }
+
+        function fazerSurpresa() {
+            root.style.setProperty('--cor-atual', '#f97316');
+            root.style.setProperty('--borda-raio-inicial', '50%');
+            root.style.setProperty('--escala-atual', 1.5);
+            root.style.setProperty('--rotacao-atual', 720);
+            atualizarTransformacao();
+            // Para a surpresa, podemos adicionar transformações que não são salvas (como skew)
+            quadrado.style.transform = `scale(1.5) rotate(720deg) skew(10deg, 10deg)`;
+            // Não salva, pois é um efeito temporário
+        }
+
+        /** NOVO: Carrega e exibe o estado salvo do quadrado. */
+        async function mostrarEstadoSalvo() {
+            if (!db || !userId || !auth || auth.currentUser.isAnonymous) {
+                alertCustom("Acesso Negado", "Você precisa estar logado (não como anônimo) para ver o estado salvo.");
+                return;
+            }
+
+            const docRef = doc(db, `artifacts/${appId}/users/${userId}/square_data`, 'state');
+            try {
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    const state = docSnap.data();
+                    
+                    let message = `
+                        Cor Salva: <strong>${state.cor || 'N/A'}</strong><br>
+                        Forma (Raio): <strong>${state.borderRadius || 'N/A'}</strong><br>
+                        Escala (Tamanho): <strong>${state.escala || 'N/A'}</strong><br>
+                        Rotação: <strong>${state.rotacao || 'N/A'} graus</strong>
+                    `;
+                    
+                    alertCustom("Seu Estado Salvo", message);
+
+                } else {
+                    alertCustom("Sem Dados Salvos", "Você ainda não salvou nenhuma alteração para sua conta.");
+                }
+            } catch (e) {
+                console.error("Erro ao carregar estado do quadrado para exibição:", e);
+                alertCustom("Erro de Conexão", "Não foi possível carregar o estado salvo.");
+            }
+        }
+
+        // Adiciona um parâmetro opcional 'shouldSave'
+        function voltar(shouldSave = true) {
+            // Reseta todas as variáveis CSS e transformações para o estado inicial
+            root.style.setProperty('--cor-atual', estadoInicial.cor);
+            root.style.setProperty('--borda-raio-inicial', estadoInicial.borderRadius);
+            root.style.setProperty('--escala-atual', estadoInicial.escala);
+            root.style.setProperty('--rotacao-atual', estadoInicial.rotacao);
+            quadrado.style.removeProperty('transform');
+            atualizarTransformacao();
+            
+            // Atualiza o color picker para a cor inicial
+            document.getElementById('color-input').value = estadoInicial.cor;
+
+            if (shouldSave) {
+                saveSquareState(); // Salva o estado inicial como o novo estado salvo
+            }
+        }
+
+        // --- Conexão dos Botões via Event Listeners ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const botoes = document.getElementById('controles').querySelectorAll('button');
+
+            // Adiciona o listener para o color picker (input de cor)
+            document.getElementById('color-input').addEventListener('input', aplicarCor);
+
+            const funcoes = {
+                mudarForma,
+                diminuir,
+                aumentar,
+                girarDireita,
+                girarEsquerda,
+                fazerSurpresa,
+                voltar,
+                mostrarEstadoSalvo // NOVO: Adicionado aqui
+            };
+
+            botoes.forEach(button => {
+                const functionName = button.getAttribute('data-function');
+                if (functionName && funcoes[functionName]) {
+                    button.addEventListener('click', funcoes[functionName]);
+                }
+            });
+        });
+
+    </script>
+</body>
+</html>
